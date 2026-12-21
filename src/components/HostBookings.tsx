@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
+import { calculateBookingCost } from "@/lib/bookingCost";
 
 interface BookingAssignment {
   id: string;
@@ -79,9 +80,13 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   };
 
   const calculateEarningsWithBonus = (nights: number, capacity: number, location: string) => {
-    const baseEarnings = ratePerStudentPerNight * nights * capacity;
-    const locationBonus = getBonusForLocation(location) * nights;
-    return { baseEarnings, locationBonus, total: baseEarnings + locationBonus };
+    const cost = calculateBookingCost({
+      ratePerStudentPerNight,
+      students: capacity,
+      nights,
+      locationBonusPerNight: getBonusForLocation(location),
+    });
+    return { baseEarnings: cost.baseCost, locationBonus: cost.locationBonus, total: cost.total };
   };
 
   const fetchLocationBonuses = async () => {
@@ -472,9 +477,9 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                     </div>
                   </>
                 )}
-                <div className="border-t border-border pt-3 flex justify-between text-sm font-bold">
+                <div className="border-t border-border pt-3 flex items-center justify-between gap-3 text-sm sm:text-base font-bold">
                   <span>{booking.status === "completed" && selectedAssignment.response === "accepted" ? "Total Payment Received:" : "Total Payment Due:"}</span>
-                  <span className="text-green-600">£{earnings.total.toFixed(2)}</span>
+                  <span className="text-xl sm:text-2xl text-green-600">£{earnings.total.toFixed(2)}</span>
                 </div>
               </div>
             </CardContent>

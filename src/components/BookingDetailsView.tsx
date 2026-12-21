@@ -38,6 +38,7 @@ import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { datesProblem } from "@/lib/bookingRules";
 import { cancelAndEmailBeforeDelete, confirmNoDateClash } from "@/lib/bookingNotify";
 import BookingHostAuditLog from "@/components/BookingHostAuditLog";
+import BookingCostSummary from "@/components/BookingCostSummary";
 
 interface Booking {
   id: string;
@@ -57,6 +58,7 @@ interface Booking {
 
 interface BookingHost {
   id: string;
+  host_id: string;
   response: "pending" | "accepted" | "declined";
   students_assigned: number;
   responded_at: string | null;
@@ -66,6 +68,7 @@ interface BookingHost {
     full_name: string;
     email: string;
     phone?: string;
+    rate_per_student_per_night?: number;
     single_bed_capacity?: number;
     shared_bed_capacity?: number;
   };
@@ -81,6 +84,7 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
   const [booking, setBooking] = useState<Booking | null>(null);
   const { names: AVAILABLE_LOCATIONS } = useLocations();
   const [bookingHosts, setBookingHosts] = useState<BookingHost[]>([]);
+  const [hostLocationBonuses, setHostLocationBonuses] = useState<Array<{ host_id: string; location: string; bonus_per_night: number }>>([]);
   const [auditKey, setAuditKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -149,6 +153,7 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
             full_name,
             email,
             phone,
+            rate_per_student_per_night,
             single_bed_capacity,
             shared_bed_capacity
           )
@@ -157,6 +162,18 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
         .eq("booking_id", bookingId);
 
       if (hostsError) throw hostsError;
+
+      const hostIds = (hostsData || []).map((host) => host.host_id);
+      if (hostIds.length > 0) {
+        const { data: bonusData, error: bonusError } = await supabase
+          .from("host_location_bonuses")
+          .select("host_id, location, bonus_per_night")
+          .in("host_id", hostIds);
+        if (bonusError) throw bonusError;
+        setHostLocationBonuses(bonusData || []);
+      } else {
+        setHostLocationBonuses([]);
+      }
       
       // Sort hosts: accepted first (by responded_at), then pending, then declined
       const sortedHosts = (hostsData || []).sort((a, b) => {
@@ -624,6 +641,13 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
           </div>
         </CardContent>
       </Card>
+
+      <BookingCostSummary
+        nights={booking.number_of_nights || calculateNights(new Date(booking.arrival_date), new Date(booking.departure_date))}
+        location={booking.location}
+        hosts={bookingHosts}
+        locationBonuses={hostLocationBonuses}
+      />
 
       {/* Host Assignments */}
       <Card>

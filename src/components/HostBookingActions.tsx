@@ -41,6 +41,7 @@ import { useLocations } from "@/hooks/useLocations";
 import { Checkbox } from "@/components/ui/checkbox";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
+import { calculateBookingCost } from "@/lib/bookingCost";
 
 interface Booking {
   id: string;
@@ -119,12 +120,22 @@ const HostBookingActions = ({
   };
 
   // Calculate potential earnings for a booking (including location bonus)
-  const calculatePotentialEarnings = (nights: number, location: string, bedType?: "single_beds_only" | "shared_beds") => {
-    const capacity = getCapacityForBedType(bedType);
-    const baseEarnings = ratePerStudentPerNight * nights * capacity;
-    const bonusPerNight = getBonusForLocation(location);
-    const totalBonus = bonusPerNight * nights;
-    return { baseEarnings, totalBonus, total: baseEarnings + totalBonus };
+  const calculatePotentialEarnings = (
+    nights: number,
+    location: string,
+    bedType?: "single_beds_only" | "shared_beds",
+    studentsAssigned?: number,
+  ) => {
+    const students = studentsAssigned && studentsAssigned > 0
+      ? studentsAssigned
+      : getCapacityForBedType(bedType);
+    const cost = calculateBookingCost({
+      ratePerStudentPerNight,
+      students,
+      nights,
+      locationBonusPerNight: getBonusForLocation(location),
+    });
+    return { baseEarnings: cost.baseCost, totalBonus: cost.locationBonus, total: cost.total };
   };
 
   // Helper function to calculate nights
@@ -586,7 +597,10 @@ const HostBookingActions = ({
           {filteredBookings.map((booking) => {
             const response = booking.booking_hosts?.[0]?.response || "available";
             const nights = booking.number_of_nights || calculateNights(booking.arrival_date, booking.departure_date);
-            const earnings = calculatePotentialEarnings(nights, booking.location, booking.bed_type);
+            const studentsAssigned = response === "accepted"
+              ? booking.booking_hosts?.[0]?.students_assigned
+              : undefined;
+            const earnings = calculatePotentialEarnings(nights, booking.location, booking.bed_type, studentsAssigned);
             const hasBonus = earnings.totalBonus > 0;
             const hasConflict = conflictMap.has(booking.id);
             const isBlocked = isBlockedByConflict(booking.id);
@@ -615,7 +629,7 @@ const HostBookingActions = ({
                       {ratePerStudentPerNight > 0 && (singleBedCapacity > 0 || sharedBedCapacity > 0) && (
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <PoundSterling className="h-3 w-3" />
-                          £{earnings.total.toFixed(0)}
+                          Total £{earnings.total.toFixed(2)}
                         </span>
                       )}
                       <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">Declined</Badge>
@@ -730,7 +744,8 @@ const HostBookingActions = ({
                   {ratePerStudentPerNight > 0 && (singleBedCapacity > 0 || sharedBedCapacity > 0) && response !== "declined" && (
                     <div className="flex items-center gap-2 text-xs sm:text-sm mb-3 py-2 px-2.5 bg-primary/5 rounded-md">
                       <PoundSterling className="h-4 w-4 text-primary shrink-0" />
-                      <span className="font-medium">£{earnings.total.toFixed(2)}</span>
+                      <span className="text-muted-foreground">Total</span>
+                      <span className="font-semibold">£{earnings.total.toFixed(2)}</span>
                       {hasBonus && (
                         <span className="text-green-600 text-xs">
                           (incl. £{earnings.totalBonus.toFixed(2)} bonus)

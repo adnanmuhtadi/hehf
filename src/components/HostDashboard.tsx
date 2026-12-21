@@ -257,7 +257,7 @@ const HostDashboard = () => {
                         £{stats.loading ? '...' : stats.totalPotentialEarnings.toFixed(2)}
                       </div>
                       <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
-                        Single: {profile?.single_bed_capacity || 0} / Shared: {profile?.shared_bed_capacity || 0} × £{profile?.rate_per_student_per_night}/night
+                        Single: {profile?.single_bed_capacity || 0} / Shared: {profile?.shared_bed_capacity || 0} × £{profile.rate_per_student_per_night.toFixed(2)}/student/night
                       </p>
                     </CardContent>
                   </Card>

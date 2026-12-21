@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { locationOrFilter, localToday } from '@/lib/locationFilter';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { calculateBookingCost } from '@/lib/bookingCost';
 
 interface LocationBonus {
   location: string;
@@ -154,9 +155,13 @@ export const useHostStats = (locationFilter?: string) => {
           // to bed capacity only for old rows that never recorded a number.
           const capacity = booking.bed_type === 'shared_beds' ? sharedBedCapacity : singleBedCapacity;
           const students = item.students_assigned || capacity;
-          const baseEarnings = ratePerStudentPerNight * students * nights;
-          const locationBonus = getBonusForLocation(booking.location) * nights;
-          actualEarnings += baseEarnings + locationBonus;
+          const cost = calculateBookingCost({
+            ratePerStudentPerNight,
+            students,
+            nights,
+            locationBonusPerNight: getBonusForLocation(booking.location),
+          });
+          actualEarnings += cost.total;
           
           // Track students assigned for the hosted count
           totalStudents += item.students_assigned || 0;
@@ -200,9 +205,13 @@ export const useHostStats = (locationFilter?: string) => {
                 );
               // Use appropriate capacity based on booking's bed type
               const capacity = booking.bed_type === 'shared_beds' ? sharedBedCapacity : singleBedCapacity;
-              const baseEarnings = ratePerStudentPerNight * capacity * nights;
-              const locationBonus = getBonusForLocation(booking.location) * nights;
-              return sum + baseEarnings + locationBonus;
+              const cost = calculateBookingCost({
+                ratePerStudentPerNight,
+                students: capacity,
+                nights,
+                locationBonusPerNight: getBonusForLocation(booking.location),
+              });
+              return sum + cost.total;
             }, 0);
           }
         }
