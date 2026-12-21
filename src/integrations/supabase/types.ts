@@ -24,6 +24,7 @@ export type Database = {
           started_at: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_user_id: string
           ended_at?: string | null
@@ -54,6 +55,7 @@ export type Database = {
           id: string
           performed_by: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           booking_id: string
@@ -95,6 +97,7 @@ export type Database = {
           response: Database["public"]["Enums"]["booking_response"] | null
           students_assigned: number | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -153,6 +156,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           arrival_date: string
           bed_type?: Database["public"]["Enums"]["bed_type"] | null
@@ -164,7 +168,7 @@ export type Database = {
           id?: string
           location: string
           notes?: string | null
-          number_of_nights?: number | null
+          number_of_nights?: never
           number_of_students?: number | null
           status?: Database["public"]["Enums"]["booking_status"] | null
           updated_at?: string | null
@@ -180,7 +184,7 @@ export type Database = {
           id?: string
           location?: string
           notes?: string | null
-          number_of_nights?: number | null
+          number_of_nights?: never
           number_of_students?: number | null
           status?: Database["public"]["Enums"]["booking_status"] | null
           updated_at?: string | null
@@ -198,6 +202,7 @@ export type Database = {
           status: string
           subject: string
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           email_type: string
@@ -229,6 +234,7 @@ export type Database = {
           location: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           bonus_per_night?: number
           created_at?: string | null
@@ -261,6 +267,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -284,6 +291,7 @@ export type Database = {
           type: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           created_at?: string | null
@@ -337,6 +345,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string | null
@@ -390,6 +399,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -410,7 +420,7 @@ export type Database = {
     }
     Functions: {
       get_hosts_last_sign_in: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           last_sign_in_at: string
           user_id: string
@@ -423,7 +433,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       restore_host_last_sign_in: {
         Args: { _last_sign_in_at: string; _user_id: string }
         Returns: undefined
