@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -6,6 +5,10 @@ import { Users, Calendar, BookOpen, LogOut, Upload, MapPin, Mail, PoundSterling 
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
+import { useUrlParam } from '@/hooks/useUrlParam';
+
+const ADMIN_TABS = ['bookings', 'calendar', 'hosts', 'payments', 'locations', 'emails', 'import'] as const;
+type AdminTab = (typeof ADMIN_TABS)[number];
 import BookingManagement from '@/components/BookingManagement';
 import BookingDetailsView from '@/components/BookingDetailsView';
 import BookingCalendar from '@/components/BookingCalendar';
@@ -19,9 +22,12 @@ const AdminDashboard = () => {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const { stats } = useDashboardStats();
-  const [activeTab, setActiveTab] = useState('bookings');
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
-  const [bookingView, setBookingView] = useState<'list' | 'details'>('list');
+  // Kept in the page address so Refresh and Back keep your place
+  const [activeTab, setTab] = useUrlParam<AdminTab>('tab', 'bookings', ADMIN_TABS);
+  const [bookingParam, setBookingParam] = useUrlParam<string>('booking', '');
+  const selectedBookingId = activeTab === 'bookings' && bookingParam ? bookingParam : null;
+  const bookingView: 'list' | 'details' = selectedBookingId ? 'details' : 'list';
+  const setActiveTab = (tab: string) => setTab(tab as AdminTab, ['booking']);
 
   const handleSignOut = async () => {
     await signOut();
@@ -29,13 +35,12 @@ const AdminDashboard = () => {
   };
 
   const handleViewBooking = (bookingId: string) => {
-    setSelectedBookingId(bookingId);
-    setBookingView('details');
+    setBookingParam(bookingId);
+    window.scrollTo({ top: 0 });
   };
 
   const handleBackToBookings = () => {
-    setBookingView('list');
-    setSelectedBookingId(null);
+    setBookingParam(null);
   };
 
   const handleBookingUpdated = () => {

@@ -7,6 +7,7 @@ import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { useHostStats } from '@/hooks/useHostStats';
+import { useUrlParam } from '@/hooks/useUrlParam';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import HostBookings from '@/components/HostBookings';
@@ -17,6 +18,8 @@ import NotificationDropdown from '@/components/NotificationDropdown';
 import OnboardingTour from '@/components/OnboardingTour';
 import HostHelpCenter from '@/components/HostHelpCenter';
 import AddToCalendarButton from '@/components/AddToCalendarButton';
+
+const HOST_TABS = ['overview', 'bookings', 'calendar', 'profile', 'help'] as const;
 
 const money = (n: number) =>
   `£${n.toLocaleString('en-GB', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -55,7 +58,9 @@ const HostDashboard = () => {
   const { user, profile, signOut, refreshProfile, impersonation, stopImpersonation } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('overview');
+  // Kept in the page address so Refresh and Back keep your place
+  const [activeTab, setTab] = useUrlParam('tab', 'overview', HOST_TABS);
+  const setActiveTab = (tab: string) => setTab(tab as (typeof HOST_TABS)[number]);
   const [locationFilter, setLocationFilter] = useState<string>('preferred');
   const { stats, refetchStats } = useHostStats();
   const confirmedTotal = stats.paymentsReceived + stats.confirmedFutureEarnings;
