@@ -27,13 +27,13 @@ const tourSteps: TourStep[] = [
   {
     target: '[data-tour="quick-stats"]',
     title: 'Quick Stats',
-    content: 'Here you can see your pending bookings, upcoming arrivals, and total students hosted at a glance.',
+    content: 'See how many bookings are waiting for your answer, your confirmed bookings, upcoming arrivals and the students you have hosted.',
     position: 'bottom',
   },
   {
     target: '[data-tour="earnings-widget"]',
     title: 'Earnings Overview',
-    content: 'Track your actual earnings from confirmed bookings and potential earnings based on your capacity and rates.',
+    content: 'See payments you have received, what is still to come from confirmed bookings, and what you could earn from open bookings.',
     position: 'left',
   },
   {

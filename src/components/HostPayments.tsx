@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { hostPayFor, toCsv, type LocationBonusRow } from "@/lib/hostPay";
+import { hostPayFor, rateForBooking, toCsv, type LocationBonusRow } from "@/lib/hostPay";
 import { localToday } from "@/lib/locationFilter";
 
 type Show = "to_pay" | "unpaid" | "paid" | "all";
@@ -81,7 +81,7 @@ const HostPayments = () => {
           supabase
             .from("booking_hosts")
             .select(
-              `id, host_id, students_assigned, approved_at, paid_at, paid_amount,
+              `id, host_id, students_assigned, approved_at, paid_at, paid_amount, locked_rate, locked_bonus_per_night,
                bookings!inner(booking_reference, location, arrival_date, departure_date, number_of_nights, status, bed_type)`,
             )
             .eq("response", "accepted")
@@ -116,12 +116,18 @@ const HostPayments = () => {
         const booking = a.bookings;
         const capacity = booking.bed_type === "shared_beds" ? host.shared_bed_capacity : host.single_bed_capacity;
         const students = a.students_assigned || capacity || 0;
-        const rate = Number(host.rate_per_student_per_night) || 0;
+        // The rate saved when the host said yes, else today's rate
+        const { rate, bonusPerNight } = rateForBooking(
+          a,
+          Number(host.rate_per_student_per_night) || 0,
+          bonusMap.get(a.host_id) || [],
+          booking.location,
+        );
         const pay = hostPayFor({
           ratePerStudentPerNight: rate,
           students,
           booking,
-          bonuses: bonusMap.get(a.host_id) || [],
+          bonuses: [{ location: booking.location, bonus_per_night: bonusPerNight }],
         });
         return {
           id: a.id,

@@ -71,8 +71,12 @@ const sections: { id: string; title: string; icon: React.ReactNode; items: { q: 
     icon: <PoundSterling className="h-4 w-4" />,
     items: [
       {
-        q: "What do Paid and Still owed mean?",
-        a: "Paid is money the HEHF team has marked as sent to you. Still owed is for approved bookings you haven't been paid for yet. You'll get a notification when a payment is marked as paid.",
+        q: "What do the earnings numbers mean?",
+        a: "Payments received is money the HEHF team has marked as sent to you. Confirmed future earnings is for bookings HEHF has approved that you haven't been paid for yet. Potential earnings is what you could earn from open bookings in your areas that you haven't answered yet, using your beds and each booking's number of students. You'll get a notification when a payment is marked as paid.",
+      },
+      {
+        q: "What happens if my rate changes?",
+        a: "Each booking keeps the rate it had when you said yes to it. A new rate only applies to bookings you say yes to after the change.",
       },
       {
         q: "How are my earnings calculated?",

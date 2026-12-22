@@ -7,6 +7,9 @@ interface CostHost {
   host_id: string;
   response: "pending" | "accepted" | "declined";
   students_assigned: number;
+  /** Rate and bonus saved when the host said yes; used over today's rate. */
+  locked_rate?: number | null;
+  locked_bonus_per_night?: number | null;
   profiles: {
     full_name: string;
     rate_per_student_per_night?: number;
@@ -44,8 +47,9 @@ const BookingCostSummary = ({ nights, location, hosts, locationBonuses }: Bookin
   const hostCosts = hosts
     .filter((host) => host.response === "accepted" && host.students_assigned > 0)
     .map((host) => {
-      const rate = host.profiles.rate_per_student_per_night || 0;
-      const bonusPerNight = getBonusPerNight(host.host_id);
+      const hasLocked = host.locked_rate !== null && host.locked_rate !== undefined;
+      const rate = hasLocked ? Number(host.locked_rate) || 0 : host.profiles.rate_per_student_per_night || 0;
+      const bonusPerNight = hasLocked ? Number(host.locked_bonus_per_night) || 0 : getBonusPerNight(host.host_id);
       const cost = calculateBookingCost({
         ratePerStudentPerNight: rate,
         students: host.students_assigned,
