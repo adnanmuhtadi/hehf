@@ -3,6 +3,7 @@ import { locationOrFilter, localToday } from '@/lib/locationFilter';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { calculateBookingCost } from '@/lib/bookingCost';
+import { isAwayDuring, type AwayDate } from '@/lib/awayDates';
 
 interface LocationBonus {
   location: string;
@@ -15,6 +16,8 @@ interface HostStats {
   totalStudentsHosted: number;
   totalPotentialEarnings: number;
   totalActualEarnings: number;
+  totalPaid: number;
+  totalOwed: number;
   actionRequiredCount: number;
   loading: boolean;
 }
@@ -27,6 +30,8 @@ export const useHostStats = (locationFilter?: string) => {
     totalStudentsHosted: 0,
     totalPotentialEarnings: 0,
     totalActualEarnings: 0,
+    totalPaid: 0,
+    totalOwed: 0,
     actionRequiredCount: 0,
     loading: true,
   });
@@ -74,15 +79,25 @@ export const useHostStats = (locationFilter?: string) => {
         return 0;
       };
 
+      // Days the host is away (missing table = none, so stats still load)
+      const { data: awayRows } = await supabase
+        .from('host_away_dates')
+        .select('start_date, end_date')
+        .eq('host_id', user.id);
+      const awayDates: AwayDate[] = awayRows || [];
+
       // Fetch pending bookings (host hasn't responded yet) — exclude cancelled/past bookings
-      const { data: pendingRows } = await supabase
+      // and ones on days the host is away
+      const { data: pendingRowsAll } = await supabase
         .from('booking_hosts')
-        .select('id, bookings!inner(status, departure_date)')
+        .select('id, bookings!inner(status, arrival_date, departure_date)')
         .eq('host_id', user.id)
         .eq('response', 'pending')
         .neq('bookings.status', 'cancelled')
         .gte('bookings.departure_date', today);
-      const pendingCount = pendingRows?.length || 0;
+      const pendingRows = (pendingRowsAll || []).filter((row: any) =>
+        !isAwayDuring(awayDates, row.bookings.arrival_date, row.bookings.departure_date));
+      const pendingCount = pendingRows.length;
 
       // Fetch IDs of bookings already assigned to this host
       const { data: assignedIds } = await supabase
@@ -130,6 +145,8 @@ export const useHostStats = (locationFilter?: string) => {
         .from('booking_hosts')
         .select(`
           students_assigned,
+          paid_at,
+          paid_amount,
           bookings!inner(number_of_nights, arrival_date, departure_date, location, bed_type, status)
         `)
         .eq('host_id', user.id)
@@ -138,7 +155,8 @@ export const useHostStats = (locationFilter?: string) => {
         .neq('bookings.status', 'cancelled');
 
       // Calculate actual earnings from accepted bookings (using bed capacity)
-      let actualEarnings = 0;
+      let paidTotal = 0;
+      let owedTotal = 0;
       let totalStudents = 0;
       
       if (acceptedBookingsData && ratePerStudentPerNight > 0) {
@@ -161,7 +179,12 @@ export const useHostStats = (locationFilter?: string) => {
             nights,
             locationBonusPerNight: getBonusForLocation(booking.location),
           });
-          actualEarnings += cost.total;
+          // Once paid, show the amount actually paid
+          if (item.paid_at) {
+            paidTotal += item.paid_amount != null ? Number(item.paid_amount) : cost.total;
+          } else {
+            owedTotal += cost.total;
+          }
           
           // Track students assigned for the hosted count
           totalStudents += item.students_assigned || 0;
@@ -195,7 +218,9 @@ export const useHostStats = (locationFilter?: string) => {
           const { data: availableBookings } = await bookingsQuery;
 
           if (availableBookings) {
-            potentialEarnings = availableBookings.reduce((sum, booking) => {
+            potentialEarnings = availableBookings
+              .filter((booking) => !isAwayDuring(awayDates, booking.arrival_date, booking.departure_date))
+              .reduce((sum, booking) => {
               const nights =
                 booking.number_of_nights ||
                 Math.ceil(
@@ -222,7 +247,10 @@ export const useHostStats = (locationFilter?: string) => {
         upcomingArrivals: upcomingData?.length || 0,
         totalStudentsHosted: totalStudents,
         totalPotentialEarnings: potentialEarnings,
-        totalActualEarnings: actualEarnings,
+        // Paid amounts are what was really paid, so the total is paid + still owed
+        totalActualEarnings: paidTotal + owedTotal,
+        totalPaid: paidTotal,
+        totalOwed: owedTotal,
         actionRequiredCount: pendingCount || 0,
         loading: false,
       });

@@ -22,6 +22,8 @@ interface BookingAssignment {
   response: "pending" | "accepted" | "declined";
   students_assigned: number;
   approved_at?: string | null;
+  paid_at?: string | null;
+  paid_amount?: number | null;
   bookings: {
     id: string;
     booking_reference: string;
@@ -200,6 +202,13 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   };
 
   const getHostStatusBadge = (assignment: BookingAssignment) => {
+    if (assignment.paid_at && assignment.response === "accepted") {
+      return (
+        <Badge className="bg-green-700 text-white text-[10px] sm:text-xs whitespace-nowrap">
+          ✓ Paid
+        </Badge>
+      );
+    }
     if (assignment.bookings.status === "completed" && assignment.response === "accepted") {
       return (
         <Badge className="bg-green-600 text-white text-[10px] sm:text-xs whitespace-nowrap">
@@ -243,6 +252,14 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   };
 
   const getStatusMessage = (assignment: BookingAssignment) => {
+    if (assignment.paid_at && assignment.response === "accepted") {
+      const amount = assignment.paid_amount != null ? ` £${Number(assignment.paid_amount).toFixed(2)}` : "";
+      return {
+        icon: <CheckCircle className="h-4 w-4 text-green-600" />,
+        text: `You were paid${amount} on ${new Date(assignment.paid_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
+        color: "text-green-700 dark:text-green-400",
+      };
+    }
     if (assignment.bookings.status === "completed" && assignment.response === "accepted") {
       return {
         icon: <CheckCircle className="h-4 w-4 text-green-600" />,
