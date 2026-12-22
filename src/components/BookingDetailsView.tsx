@@ -68,6 +68,8 @@ interface BookingHost {
   approved_by?: string | null;
   paid_at?: string | null;
   paid_amount?: number | null;
+  locked_rate?: number | null;
+  locked_bonus_per_night?: number | null;
   profiles: {
     full_name: string;
     email: string;

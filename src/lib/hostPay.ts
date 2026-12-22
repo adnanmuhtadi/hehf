@@ -72,3 +72,24 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
   };
   return rows.map((r) => r.map(cell).join(",")).join("\r\n");
 }
+
+/**
+ * The rate and area bonus for a host's booking. A booking a host has said yes
+ * to keeps the rate saved on it then (locked), so later rate changes don't
+ * alter it. Bookings without a saved rate use the host's current rate.
+ */
+export function rateForBooking(
+  assignment: { locked_rate?: number | null; locked_bonus_per_night?: number | null } | null | undefined,
+  currentRate: number,
+  bonuses: LocationBonusRow[],
+  location: string,
+): { rate: number; bonusPerNight: number } {
+  const locked = assignment?.locked_rate;
+  if (locked !== null && locked !== undefined) {
+    return {
+      rate: Number(locked) || 0,
+      bonusPerNight: Number(assignment?.locked_bonus_per_night) || 0,
+    };
+  }
+  return { rate: Number(currentRate) || 0, bonusPerNight: bonusForLocation(bonuses, location) };
+}

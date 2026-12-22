@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
 import { calculateBookingCost } from "@/lib/bookingCost";
+import { rateForBooking } from "@/lib/hostPay";
 
 interface BookingAssignment {
   id: string;
@@ -24,6 +25,8 @@ interface BookingAssignment {
   approved_at?: string | null;
   paid_at?: string | null;
   paid_amount?: number | null;
+  locked_rate?: number | null;
+  locked_bonus_per_night?: number | null;
   bookings: {
     id: string;
     booking_reference: string;
@@ -81,14 +84,21 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
     return bedType === "shared_beds" ? sharedBedCapacity : singleBedCapacity;
   };
 
-  const calculateEarningsWithBonus = (nights: number, capacity: number, location: string) => {
+  // Accepted bookings keep the rate saved when the host said yes
+  const rateFor = (assignment: BookingAssignment | null, location: string) =>
+    assignment?.response === "accepted"
+      ? rateForBooking(assignment, ratePerStudentPerNight, locationBonuses, location)
+      : { rate: ratePerStudentPerNight, bonusPerNight: getBonusForLocation(location) };
+
+  const calculateEarningsWithBonus = (nights: number, capacity: number, location: string, assignment: BookingAssignment | null = null) => {
+    const { rate, bonusPerNight } = rateFor(assignment, location);
     const cost = calculateBookingCost({
-      ratePerStudentPerNight,
+      ratePerStudentPerNight: rate,
       students: capacity,
       nights,
-      locationBonusPerNight: getBonusForLocation(location),
+      locationBonusPerNight: bonusPerNight,
     });
-    return { baseEarnings: cost.baseCost, locationBonus: cost.locationBonus, total: cost.total };
+    return { baseEarnings: cost.baseCost, locationBonus: cost.locationBonus, total: cost.total, rate };
   };
 
   const fetchLocationBonuses = async () => {
@@ -340,8 +350,10 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
     const capacity = selectedAssignment.response === "accepted" && selectedAssignment.students_assigned > 0
       ? selectedAssignment.students_assigned
       : getCapacityForBedType(booking.bed_type);
-    const earnings = calculateEarningsWithBonus(booking.number_of_nights, capacity, booking.location);
-    const bonusPerNight = getBonusForLocation(booking.location);
+    const earnings = calculateEarningsWithBonus(booking.number_of_nights, capacity, booking.location, selectedAssignment);
+    const bonusPerNight = rateFor(selectedAssignment, booking.location).bonusPerNight;
+    const isPaid = !!selectedAssignment.paid_at && selectedAssignment.response === "accepted";
+    const totalShown = isPaid && selectedAssignment.paid_amount != null ? Number(selectedAssignment.paid_amount) : earnings.total;
 
     return (
       <div className="space-y-4">
@@ -457,11 +469,11 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
         </Card>
 
         {/* Payment Details Card */}
-        {ratePerStudentPerNight > 0 && (
-          <Card className={booking.status === "completed" && selectedAssignment.response === "accepted" ? "border-green-500/30 bg-green-500/5" : ""}>
+        {earnings.rate > 0 && (
+          <Card className={isPaid ? "border-green-500/30 bg-green-500/5" : ""}>
             <CardHeader className="p-4 sm:p-6 pb-2">
               <CardTitle className="text-sm sm:text-base text-primary">
-                {booking.status === "completed" && selectedAssignment.response === "accepted" ? "Payment Received" : "Payment Details"}
+                {isPaid ? "Payment Received" : "Payment Details"}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-6 pt-2">
@@ -472,7 +484,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">Rate per Student per Night:</span>
-                  <span>£{ratePerStudentPerNight.toFixed(2)}</span>
+                  <span>£{earnings.rate.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">Number of Nights:</span>
@@ -495,8 +507,8 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                   </>
                 )}
                 <div className="border-t border-border pt-3 flex items-center justify-between gap-3 text-sm sm:text-base font-bold">
-                  <span>{booking.status === "completed" && selectedAssignment.response === "accepted" ? "Total Payment Received:" : "Total Payment Due:"}</span>
-                  <span className="text-xl sm:text-2xl text-green-600">£{earnings.total.toFixed(2)}</span>
+                  <span>{isPaid ? "Total Payment Received:" : "Total Payment Due:"}</span>
+                  <span className="text-xl sm:text-2xl text-green-600">£{totalShown.toFixed(2)}</span>
                 </div>
               </div>
             </CardContent>

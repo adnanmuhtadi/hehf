@@ -43,6 +43,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
 import { calculateBookingCost } from "@/lib/bookingCost";
+import { rateForBooking } from "@/lib/hostPay";
 import { useAwayDates } from "@/hooks/useAwayDates";
 import { isAwayDuring } from "@/lib/awayDates";
 
@@ -61,6 +62,8 @@ interface Booking {
     response: string;
     students_assigned: number;
     approved_at?: string | null;
+    locked_rate?: number | null;
+    locked_bonus_per_night?: number | null;
   }[];
 }
 
@@ -130,15 +133,23 @@ const HostBookingActions = ({
     location: string,
     bedType?: "single_beds_only" | "shared_beds",
     studentsAssigned?: number,
+    assignment?: { response?: string; locked_rate?: number | null; locked_bonus_per_night?: number | null },
+    bookingStudents?: number,
   ) => {
+    // Open bookings: the most this host could take (their beds, capped at the booking's size)
+    const capacity = getCapacityForBedType(bedType);
     const students = studentsAssigned && studentsAssigned > 0
       ? studentsAssigned
-      : getCapacityForBedType(bedType);
+      : bookingStudents ? Math.min(capacity, bookingStudents) : capacity;
+    // A booking the host said yes to keeps the rate saved then
+    const { rate, bonusPerNight } = assignment?.response === "accepted"
+      ? rateForBooking(assignment, ratePerStudentPerNight, locationBonuses, location)
+      : { rate: ratePerStudentPerNight, bonusPerNight: getBonusForLocation(location) };
     const cost = calculateBookingCost({
-      ratePerStudentPerNight,
+      ratePerStudentPerNight: rate,
       students,
       nights,
-      locationBonusPerNight: getBonusForLocation(location),
+      locationBonusPerNight: bonusPerNight,
     });
     return { baseEarnings: cost.baseCost, totalBonus: cost.locationBonus, total: cost.total };
   };
@@ -231,7 +242,7 @@ const HostBookingActions = ({
         .select(
           `
           *,
-          booking_hosts!inner(response, students_assigned, approved_at)
+          booking_hosts!inner(response, students_assigned, approved_at, locked_rate, locked_bonus_per_night)
         `,
         )
         .eq("booking_hosts.host_id", profile.user_id);
@@ -633,7 +644,7 @@ const HostBookingActions = ({
             const studentsAssigned = response === "accepted"
               ? booking.booking_hosts?.[0]?.students_assigned
               : undefined;
-            const earnings = calculatePotentialEarnings(nights, booking.location, booking.bed_type, studentsAssigned);
+            const earnings = calculatePotentialEarnings(nights, booking.location, booking.bed_type, studentsAssigned, booking.booking_hosts?.[0], booking.number_of_students);
             const hasBonus = earnings.totalBonus > 0;
             const hasConflict = conflictMap.has(booking.id);
             const isBlocked = isBlockedByConflict(booking.id);

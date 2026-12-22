@@ -93,6 +93,8 @@ export type Database = {
           created_at: string | null
           host_id: string
           id: string
+          locked_bonus_per_night: number | null
+          locked_rate: number | null
           paid_amount: number | null
           paid_at: string | null
           paid_by: string | null
@@ -109,6 +111,8 @@ export type Database = {
           created_at?: string | null
           host_id: string
           id?: string
+          locked_bonus_per_night?: number | null
+          locked_rate?: number | null
           paid_amount?: number | null
           paid_at?: string | null
           paid_by?: string | null
@@ -124,6 +128,8 @@ export type Database = {
           created_at?: string | null
           host_id?: string
           id?: string
+          locked_bonus_per_night?: number | null
+          locked_rate?: number | null
           paid_amount?: number | null
           paid_at?: string | null
           paid_by?: string | null
@@ -456,6 +462,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      host_bonus_for: {
+        Args: { _host_id: string; _location: string }
+        Returns: number
+      }
       get_hosts_last_sign_in: {
         Args: Record<PropertyKey, never>
         Returns: {
