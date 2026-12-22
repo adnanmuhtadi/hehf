@@ -16,6 +16,7 @@ import HostBookingActions from '@/components/HostBookingActions';
 import NotificationDropdown from '@/components/NotificationDropdown';
 import OnboardingTour from '@/components/OnboardingTour';
 import HostHelpCenter from '@/components/HostHelpCenter';
+import AddToCalendarButton from '@/components/AddToCalendarButton';
 
 const money = (n: number) =>
   `£${n.toLocaleString('en-GB', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -296,9 +297,23 @@ const HostDashboard = () => {
                           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Stay</dt><dd className="font-medium text-right">{shortDate(stats.nextArrival.arrival)} – {shortDate(stats.nextArrival.departure)}, {stats.nextArrival.nights} night{stats.nextArrival.nights !== 1 ? 's' : ''}</dd></div>
                           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">You'll earn</dt><dd className="font-bold text-green-700 dark:text-green-400">{money(stats.nextArrival.earnings)}</dd></div>
                         </dl>
-                        <Button variant="outline" className="w-full" onClick={() => setActiveTab('calendar')}>
-                          View in calendar
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <AddToCalendarButton
+                            className="w-full"
+                            stay={{
+                              reference: stats.nextArrival.reference,
+                              arrival: stats.nextArrival.arrival,
+                              departure: stats.nextArrival.departure,
+                              location: stats.nextArrival.location,
+                              students: stats.nextArrival.students,
+                              country: stats.nextArrival.country,
+                              nights: stats.nextArrival.nights,
+                            }}
+                          />
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab('calendar')}>
+                            View calendar
+                          </Button>
+                        </div>
                       </div>
                     ) : (
                       <p className="text-sm text-muted-foreground">No confirmed stays coming up yet. Say yes to a booking below and we'll confirm it.</p>
