@@ -7,6 +7,8 @@ import { format, parseISO, isWithinInterval } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
+import { useAwayDates } from "@/hooks/useAwayDates";
+import HostAwayDates from "@/components/HostAwayDates";
 
 interface BookingAssignment {
   id: string;
@@ -28,6 +30,7 @@ interface BookingAssignment {
 
 const HostCalendar = () => {
   const { user } = useAuth();
+  const { awayDates, refresh: refreshAwayDates } = useAwayDates(user?.id);
   const [assignments, setAssignments] = useState<BookingAssignment[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [dayBookings, setDayBookings] = useState<BookingAssignment[]>([]);
@@ -140,7 +143,17 @@ const HostCalendar = () => {
       confirmed: [], approved: [], accepted: [], pending: [], rejected: [],
     };
     dayState.forEach((state, key) => buckets[state].push(parseISO(key)));
-    return buckets;
+    // Days the host is away (booking colours win if both fall on one day)
+    const away: Date[] = [];
+    awayDates.forEach((a) => {
+      const cur = parseISO(a.start_date);
+      const last = parseISO(a.end_date);
+      while (cur <= last) {
+        if (!dayState.has(format(cur, "yyyy-MM-dd"))) away.push(new Date(cur));
+        cur.setDate(cur.getDate() + 1);
+      }
+    });
+    return { ...buckets, away };
   };
 
   const getResponseBadgeVariant = (response: string) => {
@@ -201,6 +214,12 @@ const HostCalendar = () => {
                   </button>
                 );
               })}
+              {awayDates.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] sm:text-xs font-medium text-muted-foreground">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "hsl(220, 9%, 80%)" }} />
+                  Away
+                </span>
+              )}
             </div>
           </CardHeader>
           <CardContent className="p-2 sm:p-4 pt-0 sm:pt-0">
@@ -214,6 +233,7 @@ const HostCalendar = () => {
                 accepted: dateBuckets.accepted,
                 pending: dateBuckets.pending,
                 rejected: dateBuckets.rejected,
+                away: dateBuckets.away,
               }}
               modifiersStyles={{
                 confirmed: { backgroundColor: stateColors.confirmed.bg, color: stateColors.confirmed.fg, fontWeight: "bold" },
@@ -221,6 +241,7 @@ const HostCalendar = () => {
                 accepted:  { backgroundColor: stateColors.accepted.bg,  color: stateColors.accepted.fg,  fontWeight: "bold" },
                 pending:   { backgroundColor: stateColors.pending.bg,   color: stateColors.pending.fg,   fontWeight: "bold" },
                 rejected:  { backgroundColor: stateColors.rejected.bg,  color: stateColors.rejected.fg,  fontWeight: "bold" },
+                away:      { backgroundColor: "hsl(220, 9%, 88%)", color: "hsl(220, 9%, 40%)", textDecoration: "line-through" },
               }}
               className="rounded-lg border w-full mx-auto"
             />
@@ -235,6 +256,10 @@ const HostCalendar = () => {
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
               {dayBookings.length} booking{dayBookings.length !== 1 ? "s" : ""}
+              {selectedDate && awayDates.some((a) => {
+                const d = format(selectedDate, "yyyy-MM-dd");
+                return a.start_date <= d && a.end_date >= d;
+              }) && " · You're away this day"}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-3 sm:p-6 pt-0">
@@ -298,6 +323,21 @@ const HostCalendar = () => {
           </CardContent>
         </Card>
       </div>
+
+      {user && (
+        <HostAwayDates
+          hostId={user.id}
+          awayDates={awayDates}
+          onChange={refreshAwayDates}
+          acceptedStays={assignments
+            .filter((a) => a.response === "accepted" && a.bookings.status !== "cancelled")
+            .map((a) => ({
+              reference: a.bookings.booking_reference,
+              arrival_date: a.bookings.arrival_date,
+              departure_date: a.bookings.departure_date,
+            }))}
+        />
+      )}
     </div>
   );
 };

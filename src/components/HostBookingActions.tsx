@@ -35,6 +35,7 @@ import {
   BedDouble,
   Filter,
   ThumbsUp,
+  Plane,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useLocations } from "@/hooks/useLocations";
@@ -42,6 +43,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
 import { calculateBookingCost } from "@/lib/bookingCost";
+import { useAwayDates } from "@/hooks/useAwayDates";
+import { isAwayDuring } from "@/lib/awayDates";
 
 interface Booking {
   id: string;
@@ -89,6 +92,8 @@ const HostBookingActions = ({
   const [hideDeclined, setHideDeclined] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
+  const [showAway, setShowAway] = useState(false);
+  const { awayDates } = useAwayDates(profile?.user_id);
   const [bedTypeFilter, setBedTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedDeclined, setExpandedDeclined] = useState<Set<string>>(new Set());
@@ -456,9 +461,20 @@ const HostBookingActions = ({
   const declinedCount = bookings.filter(b => b.booking_hosts?.[0]?.response === "declined" && b.status !== "cancelled").length;
   const cancelledCount = bookings.filter(b => b.status === "cancelled").length;
 
+  // Bookings the host hasn't said yes or no to, on days they're away
+  const isHiddenWhileAway = (b: Booking) => {
+    const response = b.booking_hosts?.[0]?.response || "available";
+    return (response === "available" || response === "pending") &&
+      isAwayDuring(awayDates, b.arrival_date, b.departure_date);
+  };
+  const awayHiddenCount = bookings.filter(
+    (b) => b.status !== "cancelled" && isHiddenWhileAway(b),
+  ).length;
+
   // Filter bookings based on hideDeclined and showPast
   const filteredBookings = (() => {
     let list = bookings;
+    if (!showAway) list = list.filter(b => !isHiddenWhileAway(b));
     // Hide cancelled bookings unless the host opts in via the filter
     if (!showCancelled) list = list.filter(b => b.status !== "cancelled");
     if (hideDeclined) list = list.filter(b => b.booking_hosts?.[0]?.response !== "declined");
@@ -563,6 +579,23 @@ const HostBookingActions = ({
                 }`}
               >
                 Show cancelled ({cancelledCount})
+              </button>
+            )}
+
+            {awayHiddenCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAway(!showAway)}
+                aria-pressed={showAway}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                  showAway
+                    ? "border-primary/30 bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground hover:text-foreground hover:border-muted-foreground/40"
+                }`}
+                title="Bookings on days you've said you're away"
+              >
+                <Plane className="h-3.5 w-3.5" />
+                Show while I'm away ({awayHiddenCount})
               </button>
             )}
 
@@ -685,6 +718,13 @@ const HostBookingActions = ({
                   <div className="flex items-center gap-2 px-3 py-2 bg-green-600 text-white">
                     <CheckCircle className="h-4 w-4" />
                     <span className="text-xs font-semibold">Approved by admin — you're confirmed to host this booking</span>
+                  </div>
+                )}
+                {/* Away banner — only shown when the host chose to see these */}
+                {booking.status !== "cancelled" && isHiddenWhileAway(booking) && (
+                  <div className="flex items-center gap-2 px-3 py-2 bg-muted text-muted-foreground border-b">
+                    <Plane className="h-4 w-4" />
+                    <span className="text-xs font-medium">You're away for some of these dates</span>
                   </div>
                 )}
                 {/* Declined Banner - with collapse button */}

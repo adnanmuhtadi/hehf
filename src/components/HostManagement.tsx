@@ -20,6 +20,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLocations } from '@/hooks/useLocations';
 import { functionErrorMessage } from '@/lib/impersonation';
 import HostLocationBonuses from './HostLocationBonuses';
+import { HostAwayDatesForHost } from './HostAwayDates';
 import HostBookingHistory from './HostBookingHistory';
 
 interface Host {
@@ -605,12 +606,13 @@ const HostManagement = () => {
 
             {selectedHost ? (
               <Tabs defaultValue="details" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 text-xs sm:text-sm">
+                <TabsList className="grid w-full grid-cols-3 text-xs sm:text-sm">
                   <TabsTrigger value="details">Host Details</TabsTrigger>
                   <TabsTrigger value="bonuses">
                     <PoundSterling className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                     Bonuses
                   </TabsTrigger>
+                  <TabsTrigger value="away">Away dates</TabsTrigger>
                 </TabsList>
                 
                 <TabsContent value="details" className="mt-3 sm:mt-4">
@@ -805,6 +807,15 @@ const HostManagement = () => {
                     hostId={selectedHost.user_id} 
                     hostName={selectedHost.full_name} 
                   />
+                  <div className="flex justify-end mt-4">
+                    <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                      Close
+                    </Button>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="away" className="mt-4">
+                  <HostAwayDatesForHost hostId={selectedHost.user_id} />
                   <div className="flex justify-end mt-4">
                     <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                       Close

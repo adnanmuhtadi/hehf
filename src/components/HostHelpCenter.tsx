@@ -37,6 +37,10 @@ const sections: { id: string; title: string; icon: React.ReactNode; items: { q: 
     icon: <Calendar className="h-4 w-4" />,
     items: [
       {
+        q: "How do I block out dates when I'm away?",
+        a: "Open the Calendar tab and use \"Dates I'm away\". New bookings on those days won't show on your dashboard and you won't be told about them. Bookings you've already said yes to stay as they are, so contact the HEHF team if you can no longer host one.",
+      },
+      {
         q: "What do the booking statuses mean?",
         a: (
           <div className="space-y-2">
@@ -66,6 +70,10 @@ const sections: { id: string; title: string; icon: React.ReactNode; items: { q: 
     title: "Earnings",
     icon: <PoundSterling className="h-4 w-4" />,
     items: [
+      {
+        q: "What do Paid and Still owed mean?",
+        a: "Paid is money the HEHF team has marked as sent to you. Still owed is for approved bookings you haven't been paid for yet. You'll get a notification when a payment is marked as paid.",
+      },
       {
         q: "How are my earnings calculated?",
         a: (

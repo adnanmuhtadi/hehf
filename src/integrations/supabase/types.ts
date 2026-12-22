@@ -93,6 +93,9 @@ export type Database = {
           created_at: string | null
           host_id: string
           id: string
+          paid_amount: number | null
+          paid_at: string | null
+          paid_by: string | null
           responded_at: string | null
           response: Database["public"]["Enums"]["booking_response"] | null
           students_assigned: number | null
@@ -106,6 +109,9 @@ export type Database = {
           created_at?: string | null
           host_id: string
           id?: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          paid_by?: string | null
           responded_at?: string | null
           response?: Database["public"]["Enums"]["booking_response"] | null
           students_assigned?: number | null
@@ -118,6 +124,9 @@ export type Database = {
           created_at?: string | null
           host_id?: string
           id?: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          paid_by?: string | null
           responded_at?: string | null
           response?: Database["public"]["Enums"]["booking_response"] | null
           students_assigned?: number | null
@@ -222,6 +231,34 @@ export type Database = {
           sent_at?: string
           status?: string
           subject?: string
+        }
+        Relationships: []
+      }
+      host_away_dates: {
+        Row: {
+          created_at: string
+          end_date: string
+          host_id: string
+          id: string
+          note: string | null
+          start_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date: string
+          host_id: string
+          id?: string
+          note?: string | null
+          start_date: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          host_id?: string
+          id?: string
+          note?: string | null
+          start_date?: string
         }
         Relationships: []
       }

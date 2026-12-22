@@ -149,9 +149,24 @@ serve(async (req) => {
     // Match locations ignoring capitals and stray spaces ("Hatch End " = "hatch end").
     const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
     const wantedLocation = norm(booking.location);
-    const matchingHosts = (hosts ?? []).filter((h) =>
+    const locationHosts = (hosts ?? []).filter((h) =>
       (h.preferred_locations ?? []).some((loc: string) => norm(loc) === wantedLocation)
     );
+
+    // Skip hosts who have said they're away for any night of this stay.
+    // If the away-dates table isn't there yet, nobody is skipped.
+    const awayHostIds = new Set<string>();
+    if (locationHosts.length > 0) {
+      const { data: awayRows, error: awayErr } = await admin
+        .from("host_away_dates")
+        .select("host_id")
+        .in("host_id", locationHosts.map((h) => h.user_id))
+        .lt("start_date", booking.departure_date)
+        .gte("end_date", booking.arrival_date);
+      if (awayErr) console.warn("Away dates lookup failed:", awayErr.message);
+      (awayRows ?? []).forEach((r: { host_id: string }) => awayHostIds.add(r.host_id));
+    }
+    const matchingHosts = locationHosts.filter((h) => !awayHostIds.has(h.user_id));
 
     const centreName = booking.location;
     const bookingDateTime = `${booking.arrival_date} → ${booking.departure_date}`;

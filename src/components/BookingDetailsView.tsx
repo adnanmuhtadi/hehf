@@ -32,6 +32,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAwayDatesForHosts } from "@/hooks/useAwayDates";
+import { isAwayDuring } from "@/lib/awayDates";
 import { toast } from "@/hooks/use-toast";
 import { useLocations } from "@/hooks/useLocations";
 import { preserveScrollPosition } from "@/lib/preserveScroll";
@@ -64,6 +66,8 @@ interface BookingHost {
   responded_at: string | null;
   approved_at?: string | null;
   approved_by?: string | null;
+  paid_at?: string | null;
+  paid_amount?: number | null;
   profiles: {
     full_name: string;
     email: string;
@@ -86,6 +90,7 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
   const [bookingHosts, setBookingHosts] = useState<BookingHost[]>([]);
   const [hostLocationBonuses, setHostLocationBonuses] = useState<Array<{ host_id: string; location: string; bonus_per_night: number }>>([]);
   const [auditKey, setAuditKey] = useState(0);
+  const [awayHostIds, setAwayHostIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [showAcceptedOnly, setShowAcceptedOnly] = useState(false);
@@ -171,8 +176,17 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
           .in("host_id", hostIds);
         if (bonusError) throw bonusError;
         setHostLocationBonuses(bonusData || []);
+        const away = await fetchAwayDatesForHosts(hostIds);
+        setAwayHostIds(
+          new Set(
+            hostIds.filter((id) =>
+              isAwayDuring(away.get(id) || [], bookingData.arrival_date, bookingData.departure_date),
+            ),
+          ),
+        );
       } else {
         setHostLocationBonuses([]);
+        setAwayHostIds(new Set());
       }
       
       // Sort hosts: accepted first (by responded_at), then pending, then declined
@@ -726,6 +740,15 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
                             {hostAssignment.response === "accepted" && index === 0 && !timestampSort && (
                               <Badge variant="secondary" className="text-[10px] shrink-0">1st</Badge>
                             )}
+                            {awayHostIds.has(hostAssignment.host_id) && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] shrink-0 border-muted-foreground/40 text-muted-foreground"
+                                title="This host has marked themselves as away during this booking"
+                              >
+                                Away
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-[10px] text-muted-foreground sm:hidden">{hostAssignment.profiles.email}</p>
                         </TableCell>
@@ -758,10 +781,17 @@ const BookingDetailsView = ({ bookingId, onBack, onBookingUpdated }: BookingDeta
                         <TableCell className="py-2 text-right">
                           {hostAssignment.response === "accepted" ? (
                             hostAssignment.approved_at ? (
-                              <Badge className="bg-green-600 text-white text-[10px] sm:text-xs">
-                                <CheckCircle2 className="h-3 w-3 mr-1" />
-                                Approved
-                              </Badge>
+                              <div className="flex flex-col items-end gap-1">
+                                <Badge className="bg-green-600 text-white text-[10px] sm:text-xs">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  Approved
+                                </Badge>
+                                {hostAssignment.paid_at && (
+                                  <Badge variant="outline" className="border-green-600 text-green-700 text-[10px]">
+                                    Paid{hostAssignment.paid_amount != null ? ` £${Number(hostAssignment.paid_amount).toFixed(2)}` : ""}
+                                  </Badge>
+                                )}
+                              </div>
                             ) : (
                               <Button
                                 size="sm"

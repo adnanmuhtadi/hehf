@@ -240,6 +240,20 @@ const HostDashboard = () => {
                     <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
                       From bookings approved by admin
                     </p>
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-green-500/20 pt-3">
+                      <div>
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">Paid</p>
+                        <p className="text-sm sm:text-base font-semibold text-green-700 dark:text-green-400">
+                          £{stats.loading ? '...' : stats.totalPaid.toFixed(2)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">Still owed</p>
+                        <p className="text-sm sm:text-base font-semibold text-amber-600">
+                          £{stats.loading ? '...' : stats.totalOwed.toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -305,7 +319,7 @@ const HostDashboard = () => {
               <CardHeader className="p-3 sm:p-6">
                 <CardTitle className="text-base sm:text-lg">My Calendar</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Your upcoming bookings
+                  Your bookings and the days you're away
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-3 sm:p-6 pt-0">
