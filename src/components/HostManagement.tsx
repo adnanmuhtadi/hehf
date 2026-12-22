@@ -22,6 +22,7 @@ import { functionErrorMessage } from '@/lib/impersonation';
 import HostLocationBonuses from './HostLocationBonuses';
 import { HostAwayDatesForHost } from './HostAwayDates';
 import HostBookingHistory from './HostBookingHistory';
+import BulkRateDialog from './BulkRateDialog';
 
 interface Host {
   id: string;
@@ -61,6 +62,7 @@ const HostManagement = () => {
   const { startImpersonation } = useAuth();
   const navigate = useNavigate();
   const [syncingEmails, setSyncingEmails] = useState(false);
+  const [bulkRateOpen, setBulkRateOpen] = useState(false);
   const [sortField, setSortField] = useState<string>('full_name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [formData, setFormData] = useState({
@@ -569,6 +571,16 @@ const HostManagement = () => {
         </div>
         
         <div className="flex flex-col sm:flex-row gap-2">
+          <Button
+            onClick={() => setBulkRateOpen(true)}
+            size="sm"
+            variant="outline"
+            className="w-full sm:w-auto"
+          >
+            <PoundSterling className="mr-2 h-4 w-4" />
+            Change all rates
+          </Button>
+          <BulkRateDialog open={bulkRateOpen} onOpenChange={setBulkRateOpen} hosts={hosts} onDone={fetchHosts} />
           <Button 
             onClick={handleSyncAllEmails} 
             size="sm" 
