@@ -306,17 +306,20 @@ export type Database = {
       }
       locations: {
         Row: {
+          code: string | null
           created_at: string
           id: string
           name: string
         }
         ComputedFields: never
         Insert: {
+          code?: string | null
           created_at?: string
           id?: string
           name: string
         }
         Update: {
+          code?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -465,6 +468,10 @@ export type Database = {
       host_bonus_for: {
         Args: { _host_id: string; _location: string }
         Returns: number
+      }
+      rename_location: {
+        Args: { _id: string; _new_name: string }
+        Returns: undefined
       }
       get_hosts_last_sign_in: {
         Args: Record<PropertyKey, never>

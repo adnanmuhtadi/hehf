@@ -88,7 +88,7 @@ interface BookingManagementProps {
 
 const BookingManagement = ({ onViewBooking }: BookingManagementProps) => {
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const { names: AVAILABLE_LOCATIONS } = useLocations();
+  const { names: AVAILABLE_LOCATIONS, rows: locationRows } = useLocations();
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [bookingHosts, setBookingHosts] = useState<BookingHost[]>([]);
   const [isNewBookingOpen, setIsNewBookingOpen] = useState(false);
@@ -417,7 +417,7 @@ const BookingManagement = ({ onViewBooking }: BookingManagementProps) => {
       }
 
       const bookingData = {
-        booking_reference: newBooking.booking_reference || generateBookingReference(),
+        booking_reference: newBooking.booking_reference || generateBookingReference(locationRows.find((l) => l.name === newBooking.location)?.code),
         arrival_date: newBooking.arrival_date.toISOString().split("T")[0],
         departure_date: newBooking.departure_date.toISOString().split("T")[0],
         location: newBooking.location,
@@ -594,7 +594,7 @@ const BookingManagement = ({ onViewBooking }: BookingManagementProps) => {
                 <Label htmlFor="booking-ref" className="text-sm">Booking Reference</Label>
                 <Input
                   id="booking-ref"
-                  placeholder="Auto-generated if empty"
+                  placeholder="Auto-made from the location code if empty"
                   value={newBooking.booking_reference}
                   onChange={(e) => setNewBooking({ ...newBooking, booking_reference: e.target.value })}
                 />

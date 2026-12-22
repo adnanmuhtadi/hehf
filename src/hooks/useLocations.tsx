@@ -5,6 +5,8 @@ import { AVAILABLE_LOCATIONS } from '@/data/locations';
 export interface LocationRow {
   id: string;
   name: string;
+  /** Short code used at the start of new booking references, e.g. HAR. */
+  code?: string | null;
 }
 
 /**
@@ -19,10 +21,21 @@ export function useLocations() {
 
   const fetchLocations = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const first = await supabase
       .from('locations')
-      .select('id, name')
+      .select('id, name, code')
       .order('name', { ascending: true });
+    let data: LocationRow[] | null = first.data;
+    let error = first.error;
+    if (error) {
+      // The code column needs the 20261222233000 migration; work without it until then.
+      const second = await supabase
+        .from('locations')
+        .select('id, name')
+        .order('name', { ascending: true });
+      data = second.data;
+      error = second.error;
+    }
     if (error) {
       setError(error.message);
       setRows([]);
