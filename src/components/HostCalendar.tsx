@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { useAwayDates } from "@/hooks/useAwayDates";
 import HostAwayDates from "@/components/HostAwayDates";
+import AddToCalendarButton from "@/components/AddToCalendarButton";
 
 interface BookingAssignment {
   id: string;
@@ -311,6 +312,21 @@ const HostCalendar = () => {
 
                     {assignment.response === "pending" && (
                       <div className="text-xs sm:text-sm text-warning font-medium">⏳ Response required</div>
+                    )}
+
+                    {assignment.response === "accepted" && assignment.approved_at && assignment.bookings.status !== "cancelled" && (
+                      <AddToCalendarButton
+                        size="sm"
+                        stay={{
+                          reference: assignment.bookings.booking_reference,
+                          arrival: assignment.bookings.arrival_date,
+                          departure: assignment.bookings.departure_date,
+                          location: assignment.bookings.location,
+                          students: assignment.students_assigned || 0,
+                          country: assignment.bookings.country_of_students,
+                          bedType: assignment.bookings.bed_type,
+                        }}
+                      />
                     )}
                   </div>
                 ))}

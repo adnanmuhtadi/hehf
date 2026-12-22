@@ -17,6 +17,8 @@ import { preserveScrollPosition } from "@/lib/preserveScroll";
 import { isBookingOpen, studentCountProblem } from "@/lib/bookingRules";
 import { calculateBookingCost } from "@/lib/bookingCost";
 import { rateForBooking } from "@/lib/hostPay";
+import AddToCalendarButton from "@/components/AddToCalendarButton";
+import { localToday } from "@/lib/locationFilter";
 
 interface BookingAssignment {
   id: string;
@@ -355,12 +357,35 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
     const isPaid = !!selectedAssignment.paid_at && selectedAssignment.response === "accepted";
     const totalShown = isPaid && selectedAssignment.paid_amount != null ? Number(selectedAssignment.paid_amount) : earnings.total;
 
+    const isConfirmedStay =
+      selectedAssignment.response === "accepted" &&
+      !!selectedAssignment.approved_at &&
+      booking.status !== "cancelled" &&
+      booking.departure_date.slice(0, 10) >= localToday();
+
     return (
       <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Bookings
-        </Button>
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Bookings
+          </Button>
+          {isConfirmedStay && (
+            <AddToCalendarButton
+              size="sm"
+              stay={{
+                reference: booking.booking_reference,
+                arrival: booking.arrival_date,
+                departure: booking.departure_date,
+                location: booking.location,
+                students: selectedAssignment.students_assigned || 0,
+                country: booking.country_of_students,
+                nights: booking.number_of_nights,
+                bedType: booking.bed_type,
+              }}
+            />
+          )}
+        </div>
 
         {/* Booking Information Card */}
         <Card>
