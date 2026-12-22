@@ -59,7 +59,10 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.locked_rate IS NULL THEN
+  -- Only when the host says yes (not on later edits such as marking paid),
+  -- so a booking that never had a saved rate doesn't pick up a newer one.
+  IF NEW.locked_rate IS NULL
+     AND (TG_OP = 'INSERT' OR OLD.response IS DISTINCT FROM 'accepted') THEN
     SELECT COALESCE(p.rate_per_student_per_night, 0) INTO NEW.locked_rate
       FROM public.profiles p WHERE p.user_id = NEW.host_id;
     SELECT b.location INTO loc FROM public.bookings b WHERE b.id = NEW.booking_id;
@@ -75,8 +78,10 @@ CREATE TRIGGER lock_booking_host_rate
   BEFORE INSERT OR UPDATE ON public.booking_hosts
   FOR EACH ROW EXECUTE FUNCTION public.lock_booking_host_rate();
 
--- Save today's rate on every accepted booking that doesn't have one yet.
--- (The old rate isn't stored anywhere, so today's rate is used for all.)
+-- Save today's rate (22 Dec 2026) on accepted bookings that start that day or later.
+-- Stays that started before today are left without a saved rate on purpose:
+-- they need the old rate, which isn't stored anywhere, so it is filled in
+-- separately.
 UPDATE public.booking_hosts bh
    SET locked_rate = COALESCE(p.rate_per_student_per_night, 0),
        locked_bonus_per_night = public.host_bonus_for(bh.host_id, b.location)
@@ -84,4 +89,16 @@ UPDATE public.booking_hosts bh
  WHERE p.user_id = bh.host_id
    AND b.id = bh.booking_id
    AND bh.response = 'accepted'
-   AND bh.locked_rate IS NULL;
+   AND bh.locked_rate IS NULL
+   AND b.arrival_date >= DATE '2026-12-22';
+
+-- Undo: an earlier version of this file also saved today's rate on stays
+-- that started before 22 Dec 2026. Clear those, unless already paid.
+UPDATE public.booking_hosts bh
+   SET locked_rate = NULL,
+       locked_bonus_per_night = NULL
+  FROM public.bookings b
+ WHERE b.id = bh.booking_id
+   AND b.arrival_date < DATE '2026-12-22'
+   AND bh.paid_at IS NULL
+   AND bh.locked_rate IS NOT NULL;
