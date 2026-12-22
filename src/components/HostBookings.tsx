@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { hostBookingStatus, HOST_STATUS_CLASSES } from "@/lib/hostBookingStatus";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Check, X, Eye, EyeOff, ArrowLeft, CheckCircle, PoundSterling, RotateCcw, BedDouble, Filter } from "lucide-react";
+import { Check, X, Eye, EyeOff, ArrowLeft, CheckCircle, PoundSterling, RotateCcw, BedDouble, Filter, SlidersHorizontal } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
@@ -63,6 +64,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   const [acceptDialogBedType, setAcceptDialogBedType] = useState<"single_beds_only" | "shared_beds" | undefined>();
   const [studentCount, setStudentCount] = useState<number>(0);
   const [hideDeclined, setHideDeclined] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
   const [bedTypeFilter, setBedTypeFilter] = useState<string>("all");
@@ -214,51 +216,10 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   };
 
   const getHostStatusBadge = (assignment: BookingAssignment) => {
-    if (assignment.paid_at && assignment.response === "accepted") {
-      return (
-        <Badge className="bg-green-700 text-white text-[10px] sm:text-xs whitespace-nowrap">
-          ✓ Paid
-        </Badge>
-      );
-    }
-    if (assignment.bookings.status === "completed" && assignment.response === "accepted") {
-      return (
-        <Badge className="bg-green-600 text-white text-[10px] sm:text-xs whitespace-nowrap">
-          Completed
-        </Badge>
-      );
-    }
-    if (assignment.response === "accepted") {
-      if (assignment.approved_at) {
-        return (
-          <Badge className="bg-green-600 text-white text-[10px] sm:text-xs whitespace-nowrap">
-            ✓ Approved
-          </Badge>
-        );
-      }
-      return (
-        <Badge className="bg-amber-500 text-white text-[10px] sm:text-xs whitespace-nowrap">
-          Available (awaiting details)
-        </Badge>
-      );
-    }
-    if (assignment.response === "pending") {
-      return (
-        <Badge variant="outline" className="border-amber-400 text-amber-600 text-[10px] sm:text-xs whitespace-nowrap">
-          Pending availability
-        </Badge>
-      );
-    }
-    if (assignment.bookings.status === "cancelled") {
-      return (
-        <Badge variant="outline" className="border-destructive text-destructive text-[10px] sm:text-xs whitespace-nowrap">
-          Cancelled
-        </Badge>
-      );
-    }
+    const st = hostBookingStatus({ ...assignment.bookings, response: assignment.response, approved_at: assignment.approved_at, paid_at: assignment.paid_at });
     return (
-      <Badge variant="destructive" className="text-[10px] sm:text-xs whitespace-nowrap">
-        Declined
+      <Badge className={`${HOST_STATUS_CLASSES[st.tone]} text-[10px] sm:text-xs whitespace-nowrap hover:opacity-100`}>
+        {st.label}
       </Badge>
     );
   };
@@ -459,19 +420,19 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                 <Button
                   size="sm"
                   onClick={() => openAcceptDialog(selectedAssignment.id, booking.bed_type)}
-                  className="text-xs sm:text-sm"
+                  className="flex-1 sm:flex-none h-11 sm:h-9 text-sm"
                 >
                   <Check className="h-4 w-4 mr-1" />
-                  I Can Host
+                  Yes, I can host
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => handleResponse(selectedAssignment.id, "declined")}
-                  className="text-xs sm:text-sm"
+                  className="flex-1 sm:flex-none h-11 sm:h-9 text-sm"
                 >
                   <X className="h-4 w-4 mr-1" />
-                  Can't Host
+                  No, I can't
                 </Button>
               </div>
             )}
@@ -483,10 +444,10 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                   size="sm"
                   variant="outline"
                   onClick={() => setReinstateDialogId(selectedAssignment.id)}
-                  className="text-xs sm:text-sm"
+                  className="h-11 sm:h-9 text-sm"
                 >
                   <RotateCcw className="h-4 w-4 mr-1" />
-                  Reinstate booking
+                  Undo my answer
                 </Button>
               </div>
             )}
@@ -547,12 +508,36 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
   const declinedCount = assignments.filter(a => a.response === "declined" && a.bookings.status !== "cancelled").length;
   const cancelledCount = assignments.filter(a => a.bookings.status === "cancelled").length;
 
+  const activeExtraFilters =
+    (bedTypeFilter !== "all" ? 1 : 0) +
+    (statusFilter !== "all" ? 1 : 0) +
+    (hideDeclined ? 1 : 0) +
+    (showCancelled ? 1 : 0) +
+    (showPast ? 1 : 0);
+
   return (
     <div className="space-y-3">
       {/* Filters Toolbar */}
       <div className="rounded-xl border border-border bg-muted/30 p-3 sm:p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowMoreFilters(!showMoreFilters)}
+              aria-expanded={showMoreFilters}
+              className="h-9 text-xs sm:text-sm bg-background"
+            >
+              <SlidersHorizontal className="h-4 w-4 mr-1.5" />
+              {showMoreFilters ? "Fewer filters" : "Filters"}
+              {activeExtraFilters > 0 && (
+                <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{activeExtraFilters}</span>
+              )}
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              {filteredAssignments.length} booking{filteredAssignments.length !== 1 ? "s" : ""}
+            </span>
+            {showMoreFilters && (<>
             <div className="relative">
               <BedDouble className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Select value={bedTypeFilter} onValueChange={setBedTypeFilter}>
@@ -560,7 +545,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Beds</SelectItem>
+                  <SelectItem value="all">Any beds</SelectItem>
                   <SelectItem value="single_beds_only">Single Beds</SelectItem>
                   <SelectItem value="shared_beds">Shared Beds</SelectItem>
                 </SelectContent>
@@ -574,15 +559,17 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="accepted">Accepted</SelectItem>
-                  <SelectItem value="declined">Declined</SelectItem>
+                  <SelectItem value="all">Any answer</SelectItem>
+                  <SelectItem value="pending">Waiting for your answer</SelectItem>
+                  <SelectItem value="accepted">You said yes</SelectItem>
+                  <SelectItem value="declined">You said no</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            </>)}
           </div>
 
+          {showMoreFilters && (<>
           <div className="hidden xl:block h-8 w-px bg-border" />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -629,11 +616,8 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
             >
               Show past bookings
             </button>
-
-            <span className="ml-auto xl:ml-2 text-xs text-muted-foreground">
-              ({filteredAssignments.length} booking{filteredAssignments.length !== 1 ? "s" : ""})
-            </span>
           </div>
+          </>)}
         </div>
       </div>
 
@@ -675,7 +659,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                             className="text-xs text-primary hover:text-primary"
                           >
                             <RotateCcw className="h-3 w-3 mr-1" />
-                            Reinstate
+                            Undo my answer
                           </Button>
                         )}
                         <Button
@@ -717,7 +701,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                   variant="secondary"
                   size="sm"
                   onClick={() => setSelectedAssignment(assignment)}
-                  className="flex-1 h-9"
+                  className="flex-1 h-11 sm:h-9"
                 >
                   <Eye className="h-3.5 w-3.5 mr-1.5" />
                   View details
@@ -729,10 +713,10 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
                     variant="outline"
                     size="sm"
                     onClick={() => setReinstateDialogId(assignment.id)}
-                    className="h-9 text-primary hover:text-primary border-primary/30"
+                    className="h-11 sm:h-9 text-primary hover:text-primary border-primary/30"
                   >
                     <RotateCcw className="h-3.5 w-3.5 sm:mr-1.5" />
-                    <span className="hidden sm:inline">Reinstate</span>
+                    <span>Undo</span>
                   </Button>
                 )}
               </div>
@@ -791,9 +775,9 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
               <RotateCcw className="h-7 w-7 text-primary" />
             </div>
             <DialogHeader className="space-y-1.5">
-              <DialogTitle className="text-center text-xl">Reinstate this booking?</DialogTitle>
+              <DialogTitle className="text-center text-xl">Undo your answer?</DialogTitle>
               <DialogDescription className="text-center">
-                This resets your previous response and moves the booking back to pending so you can accept or decline again.
+                This clears your yes or no, so you can answer this booking again.
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -807,7 +791,7 @@ const HostBookings = ({ onResponseUpdate }: HostBookingsProps) => {
               className="flex-1 h-11"
             >
               <RotateCcw className="h-4 w-4 mr-2" />
-              Yes, reinstate
+              Yes, undo
             </Button>
           </div>
         </DialogContent>

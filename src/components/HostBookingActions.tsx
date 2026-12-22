@@ -36,6 +36,7 @@ import {
   Filter,
   ThumbsUp,
   Plane,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useLocations } from "@/hooks/useLocations";
@@ -46,6 +47,7 @@ import { calculateBookingCost } from "@/lib/bookingCost";
 import { rateForBooking } from "@/lib/hostPay";
 import { useAwayDates } from "@/hooks/useAwayDates";
 import { isAwayDuring } from "@/lib/awayDates";
+import { hostBookingStatus, HOST_STATUS_CLASSES, earningsBreakdown } from "@/lib/hostBookingStatus";
 
 interface Booking {
   id: string;
@@ -62,6 +64,7 @@ interface Booking {
     response: string;
     students_assigned: number;
     approved_at?: string | null;
+    paid_at?: string | null;
     locked_rate?: number | null;
     locked_bonus_per_night?: number | null;
   }[];
@@ -96,6 +99,7 @@ const HostBookingActions = ({
   const [showPast, setShowPast] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
   const [showAway, setShowAway] = useState(false);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const { awayDates } = useAwayDates(profile?.user_id);
   const [bedTypeFilter, setBedTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -151,7 +155,7 @@ const HostBookingActions = ({
       nights,
       locationBonusPerNight: bonusPerNight,
     });
-    return { baseEarnings: cost.baseCost, totalBonus: cost.locationBonus, total: cost.total };
+    return { baseEarnings: cost.baseCost, totalBonus: cost.locationBonus, total: cost.total, rate, students, nights, bonusPerNight };
   };
 
   // Helper function to calculate nights
@@ -202,6 +206,11 @@ const HostBookingActions = ({
     });
   };
 
+  const getConflictRefs = (bookingId: string): string[] =>
+    (conflictMap.get(bookingId) || [])
+      .map((cId) => bookings.find((b) => b.id === cId)?.booking_reference)
+      .filter((r): r is string => !!r);
+
   const getConflictingAcceptedRef = (bookingId: string): string | null => {
     const conflicts = conflictMap.get(bookingId);
     if (!conflicts) return null;
@@ -242,7 +251,7 @@ const HostBookingActions = ({
         .select(
           `
           *,
-          booking_hosts!inner(response, students_assigned, approved_at, locked_rate, locked_bonus_per_night)
+          booking_hosts!inner(response, students_assigned, approved_at, paid_at, locked_rate, locked_bonus_per_night)
         `,
         )
         .eq("booking_hosts.host_id", profile.user_id);
@@ -429,32 +438,6 @@ const HostBookingActions = ({
     };
   }, [profile?.user_id]);
 
-  const getResponseBadge = (response: string) => {
-    switch (response) {
-      case "accepted":
-        return <Badge className="bg-green-100 text-green-800">Accepted</Badge>;
-      case "declined":
-        return <Badge variant="destructive">Declined</Badge>;
-      case "available":
-        return <Badge variant="secondary">Available</Badge>;
-      default:
-        return <Badge variant="outline">Pending</Badge>;
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "confirmed":
-        return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">Confirmed</Badge>;
-      case "completed":
-        return <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300">Completed</Badge>;
-      case "cancelled":
-        return <Badge variant="destructive">Cancelled</Badge>;
-      default:
-        return <Badge variant="outline" className="border-amber-400 text-amber-600">Pending</Badge>;
-    }
-  };
-
   // Toggle expand/collapse for declined bookings
   const toggleDeclinedExpand = (bookingId: string) => {
     setExpandedDeclined(prev => {
@@ -503,6 +486,14 @@ const HostBookingActions = ({
     return list;
   })();
 
+  const activeExtraFilters =
+    (bedTypeFilter !== "all" ? 1 : 0) +
+    (statusFilter !== "all" ? 1 : 0) +
+    (hideDeclined ? 1 : 0) +
+    (showCancelled ? 1 : 0) +
+    (showAway ? 1 : 0) +
+    (showPast ? 1 : 0);
+
   return (
     <div className="space-y-4">
       {/* Filters Toolbar */}
@@ -526,6 +517,21 @@ const HostBookingActions = ({
               </Select>
             </div>
 
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowMoreFilters(!showMoreFilters)}
+              aria-expanded={showMoreFilters}
+              className="h-9 text-xs sm:text-sm bg-background"
+            >
+              <SlidersHorizontal className="h-4 w-4 mr-1.5" />
+              {showMoreFilters ? "Fewer filters" : "More filters"}
+              {activeExtraFilters > 0 && (
+                <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{activeExtraFilters}</span>
+              )}
+            </Button>
+
+            {showMoreFilters && (<>
             <div className="relative">
               <BedDouble className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Select value={bedTypeFilter} onValueChange={setBedTypeFilter}>
@@ -533,7 +539,7 @@ const HostBookingActions = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Beds</SelectItem>
+                  <SelectItem value="all">Any beds</SelectItem>
                   <SelectItem value="single_beds_only">Single Beds</SelectItem>
                   <SelectItem value="shared_beds">Shared Beds</SelectItem>
                 </SelectContent>
@@ -547,16 +553,18 @@ const HostBookingActions = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="available">Available</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="accepted">Accepted</SelectItem>
-                  <SelectItem value="declined">Declined</SelectItem>
+                  <SelectItem value="all">Any answer</SelectItem>
+                  <SelectItem value="available">New, not answered</SelectItem>
+                  <SelectItem value="pending">Waiting for your answer</SelectItem>
+                  <SelectItem value="accepted">You said yes</SelectItem>
+                  <SelectItem value="declined">You said no</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            </>)}
           </div>
 
+          {showMoreFilters && (<>
           {/* Divider */}
           <div className="hidden xl:block h-8 w-px bg-border" />
 
@@ -623,6 +631,7 @@ const HostBookingActions = ({
               Show past bookings
             </button>
           </div>
+          </>)}
         </div>
       </div>
 
@@ -676,16 +685,16 @@ const HostBookingActions = ({
                           Total £{earnings.total.toFixed(2)}
                         </span>
                       )}
-                      <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">Declined</Badge>
+                      <Badge variant="outline" className="border-destructive/50 text-destructive text-[10px]">You said no</Badge>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={(e) => { e.stopPropagation(); setReinstateDialogBookingId(booking.id); }}
                         disabled={actionLoading === booking.id}
-                        className="h-7 px-2 text-xs text-primary hover:text-primary"
+                        className="h-9 sm:h-8 px-2 text-xs text-primary hover:text-primary"
                       >
                         <RotateCcw className="h-3 w-3 mr-1" />
-                        Reinstate
+                        Undo
                       </Button>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
@@ -758,17 +767,15 @@ const HostBookingActions = ({
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <span className={`font-semibold text-sm sm:text-base truncate ${response === "declined" ? "text-muted-foreground" : ""}`}>{booking.booking_reference}</span>
-                      {getStatusBadge(booking.status)}
-                      {hasConflict && response !== "declined" && (
-                        <Badge variant="outline" className="border-amber-400 text-amber-600 text-[10px] shrink-0">
-                          <AlertTriangle className="h-3 w-3 mr-1" />
-                          Conflict
-                        </Badge>
-                      )}
                     </div>
-                    {response === "accepted" && booking.status !== "cancelled" && (
-                      <Badge className="bg-green-600 text-white text-[10px] sm:text-xs shrink-0">Accepted</Badge>
-                    )}
+                    {(() => {
+                      const st = hostBookingStatus({ ...booking, ...booking.booking_hosts?.[0], response });
+                      return (
+                        <Badge className={`${HOST_STATUS_CLASSES[st.tone]} text-[10px] sm:text-xs shrink-0 hover:opacity-100`}>
+                          {st.label}
+                        </Badge>
+                      );
+                    })()}
                   </div>
 
                   {/* Key Info: Location + Dates */}
@@ -793,27 +800,42 @@ const HostBookingActions = ({
 
                   {/* Earnings (compact) - hide for declined */}
                   {ratePerStudentPerNight > 0 && (singleBedCapacity > 0 || sharedBedCapacity > 0) && response !== "declined" && (
-                    <div className="flex items-center gap-2 text-xs sm:text-sm mb-3 py-2 px-2.5 bg-primary/5 rounded-md">
-                      <PoundSterling className="h-4 w-4 text-primary shrink-0" />
-                      <span className="text-muted-foreground">Total</span>
-                      <span className="font-semibold">£{earnings.total.toFixed(2)}</span>
-                      {hasBonus && (
-                        <span className="text-green-600 text-xs">
-                          (incl. £{earnings.totalBonus.toFixed(2)} bonus)
+                    <div className="flex items-start gap-2 text-xs sm:text-sm mb-3 py-2 px-2.5 bg-primary/5 rounded-md">
+                      <PoundSterling className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                      <div className="flex flex-col min-w-0">
+                        <span>
+                          <span className="text-muted-foreground">{response === "accepted" ? "You'll earn" : "You could earn"} </span>
+                          <span className="font-semibold">£{earnings.total.toFixed(2)}</span>
+                          {hasBonus && (
+                            <span className="text-green-600 text-xs">
+                              {" "}(incl. £{earnings.totalBonus.toFixed(2)} bonus)
+                            </span>
+                          )}
                         </span>
-                      )}
+                        <span className="text-[11px] sm:text-xs text-muted-foreground">
+                          {earningsBreakdown({ rate: earnings.rate, students: earnings.students, nights: earnings.nights, bonusPerNight: earnings.bonusPerNight })}
+                        </span>
+                      </div>
                     </div>
                   )}
 
-                  {/* Conflict Warning */}
-                  {isBlocked && response !== "declined" && (
+                  {/* Clash explanation */}
+                  {isBlocked && response !== "declined" ? (
                     <div className="flex items-start gap-2 p-2 mb-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded text-amber-700 dark:text-amber-400 text-xs">
                       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                       <span>
-                        You already accepted <strong>{getConflictingAcceptedRef(booking.id)}</strong> for these dates.
+                        These dates clash with <strong>{getConflictingAcceptedRef(booking.id)}</strong>, which you've already said yes to.
+                        To take this one instead, first press "I can no longer host" on {getConflictingAcceptedRef(booking.id)}.
                       </span>
                     </div>
-                  )}
+                  ) : hasConflict && response !== "declined" && booking.status !== "cancelled" && getConflictRefs(booking.id).length > 0 ? (
+                    <div className="flex items-start gap-2 p-2 mb-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded text-amber-700 dark:text-amber-400 text-xs">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>
+                        Same dates as <strong>{getConflictRefs(booking.id).join(", ")}</strong>. You can only say yes to one of them.
+                      </span>
+                    </div>
+                  ) : null}
 
                   {/* Action Buttons */}
                   {!isBookingOpen(booking) ? (
@@ -824,30 +846,30 @@ const HostBookingActions = ({
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-                        Action required: please confirm if you can host this booking
+                        Please tell us if you can host this booking
                       </p>
                       <div className="flex gap-2">
                         <Button
                           onClick={() => openAcceptDialog(booking.id, booking.bed_type)}
                           disabled={actionLoading === booking.id || isBlocked}
-                          className="flex-1 font-medium h-10 sm:h-11"
+                          className="flex-1 font-medium h-12 sm:h-11"
                         >
                           <ThumbsUp className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-                          I Can Host
+                          Yes, I can host
                         </Button>
                         <Button
                           variant="outline"
                           onClick={() => { setDeclineContext("pending"); setDeclineDialogBookingId(booking.id); }}
                           disabled={actionLoading === booking.id}
-                          className="flex-1 text-muted-foreground hover:text-foreground h-10 sm:h-11"
+                          className="flex-1 text-muted-foreground hover:text-foreground h-12 sm:h-11"
                         >
                           <XCircle className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-                          Can't Host
+                          No, I can't
                         </Button>
                       </div>
                     </div>
                   ) : response === "accepted" ? (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex flex-col gap-1">
                         <span className="text-xs sm:text-sm text-green-700 dark:text-green-400 font-medium flex items-center gap-1">
                           <CheckCircle className="h-4 w-4" />
@@ -859,25 +881,25 @@ const HostBookingActions = ({
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="grid grid-cols-1 sm:flex sm:items-center gap-2">
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => openAcceptDialog(booking.id, booking.bed_type, booking.booking_hosts?.[0]?.students_assigned || getCapacityForBedType(booking.bed_type), "update")}
                           disabled={actionLoading === booking.id}
-                          className="text-xs"
+                          className="text-xs h-10 sm:h-9"
                         >
-                          Change students
+                          Change number of students
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => setReinstateDialogBookingId(booking.id)}
                           disabled={actionLoading === booking.id}
-                          className="text-xs text-muted-foreground hover:text-foreground"
+                          className="text-xs h-10 sm:h-9 text-muted-foreground hover:text-foreground"
                         >
                           <RotateCcw className="h-3 w-3 mr-1" />
-                          Reinstate
+                          Undo my answer
                         </Button>
                         <Button
                           size="sm"
@@ -887,24 +909,24 @@ const HostBookingActions = ({
                             setDeclineDialogBookingId(booking.id);
                           }}
                           disabled={actionLoading === booking.id}
-                          className="text-xs text-muted-foreground hover:text-destructive"
+                          className="text-xs h-10 sm:h-9 text-muted-foreground hover:text-destructive"
                         >
-                          Can't Host
+                          I can no longer host
                         </Button>
                       </div>
                     </div>
                   ) : response === "declined" ? (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs sm:text-sm text-muted-foreground">Not available for this booking</span>
+                      <span className="text-xs sm:text-sm text-muted-foreground">You said you can't host this booking</span>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => setReinstateDialogBookingId(booking.id)}
                         disabled={actionLoading === booking.id}
-                        className="text-xs text-primary hover:text-primary"
+                        className="text-xs h-10 sm:h-9 text-primary hover:text-primary"
                       >
                         <RotateCcw className="h-3 w-3 mr-1" />
-                        Reinstate
+                        Undo
                       </Button>
                     </div>
                   ) : null}
@@ -978,12 +1000,12 @@ const HostBookingActions = ({
             </div>
             <DialogHeader className="space-y-1.5">
               <DialogTitle className="text-center text-xl">
-                {declineContext === "accepted" ? "Cancel your acceptance?" : "Decline this booking?"}
+                {declineContext === "accepted" ? "You can no longer host?" : "You can't host this booking?"}
               </DialogTitle>
               <DialogDescription className="text-center">
                 {declineContext === "accepted"
-                  ? "You previously accepted this booking. Marking yourself unavailable will remove your acceptance and notify the admin."
-                  : "Please confirm you cannot host this booking. The admin will be informed of your unavailability."}
+                  ? "You said yes to this booking before. This takes your yes back and tells HEHF."
+                  : "We'll tell HEHF you can't host this one."}
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -1019,9 +1041,9 @@ const HostBookingActions = ({
               <RotateCcw className="h-7 w-7 text-primary" />
             </div>
             <DialogHeader className="space-y-1.5">
-              <DialogTitle className="text-center text-xl">Reinstate this booking?</DialogTitle>
+              <DialogTitle className="text-center text-xl">Undo your answer?</DialogTitle>
               <DialogDescription className="text-center">
-                This will reset your previous response and move the booking back to pending so you can accept or decline it again.
+                This clears your yes or no, so you can answer this booking again.
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -1037,7 +1059,7 @@ const HostBookingActions = ({
               className="flex-1 h-11"
             >
               <RotateCcw className="h-4 w-4 mr-2" />
-              Yes, reinstate
+              Yes, undo
             </Button>
           </div>
         </DialogContent>
